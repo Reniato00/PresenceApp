@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presencia en línea - SignalR</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --accent: #2563eb;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --text: #1e293b;
+      --muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: var(--bg);
+      margin: 0;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      color: var(--text);
+    }
+
+    h1 {
+      color: var(--accent);
+    }
+
+    .container {
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+      width: 100%;
+      max-width: 500px;
+      padding: 1.5rem;
+    }
+
+    .status {
+      font-weight: bold;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+
+    .indicator.online {
+      background: var(--success);
+    }
+
+    .indicator.offline {
+      background: var(--danger);
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .log {
+      margin-top: 1.5rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      max-height: 120px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <h1>💬 Presencia en línea</h1>
+  <div class="container">
+    <div class="status">
+      <span class="indicator offline" id="myIndicator"></span>
+      <span id="myStatus">Desconectado</span>
+    </div>
+
+    <h3>Usuarios conectados</h3>
+    <ul id="userList"></ul>
+
+    <div class="log" id="log"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+  <script>
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl("http://localhost:5289/hubs/presence") // ajusta el puerto según tu API
+      .configureLogging(signalR.LogLevel.Information)
+      .build();
+
+    const userList = document.getElementById("userList");
+    const log = document.getElementById("log");
+    const myStatus = document.getElementById("myStatus");
+    const myIndicator = document.getElementById("myIndicator");
+
+    function logMessage(msg) {
+      const entry = document.createElement("div");
+      entry.textContent = msg;
+      log.prepend(entry);
+    }
+
+    // === Eventos del servidor ===
+    connection.on("UserIsOnline", (id) => {
+      const li = document.createElement("li");
+      li.id = id;
+      li.textContent = `🟢 ${id}`;
+      userList.appendChild(li);
+      logMessage(`✅ Usuario conectado: ${id}`);
+    });
+
+    connection.on("UserIsOffline", (id) => {
+      const li = document.getElementById(id);
+      if (li) li.remove();
+      logMessage(`❌ Usuario desconectado: ${id}`);
+    });
+
+    connection.on("GetOnlineUsers", (users) => {
+      userList.innerHTML = "";
+      users.forEach(id => {
+        const li = document.createElement("li");
+        li.id = id;
+        li.textContent = `🟢 ${id}`;
+        userList.appendChild(li);
+      });
+    });
+
+    // === Estado de conexión ===
+    connection.onclose(() => {
+      myStatus.textContent = "Desconectado";
+      myIndicator.classList.remove("online");
+      myIndicator.classList.add("offline");
+    });
+
+    connection
+      .start()
+      .then(() => {
+        myStatus.textContent = "Conectado";
+        myIndicator.classList.remove("offline");
+        myIndicator.classList.add("online");
+        logMessage("✅ Conectado al servidor");
+      })
+      .catch(err => logMessage(`Error: ${err}`));
+  </script>
+</body>
+</html>

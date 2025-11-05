@@ -1,0 +1,6 @@
+@OnlinePresenceApp_HostAddress = http://localhost:5289
+
+GET {{OnlinePresenceApp_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
